@@ -1,10 +1,26 @@
 const WebSocket = require('ws');
+const http = require('http');
 
 // Render provides a dynamically assigned PORT environment variable we MUST use.
 const PORT = process.env.PORT || 8080;
 
-const wss = new WebSocket.Server({ port: PORT }, () => {
+// Create a traditional HTTP server to intercept regular web traffic (like cron pings)
+const server = http.createServer((req, res) => {
+    if (req.url === '/ping') {
+        res.writeHead(200);
+        res.end('Server is awake');
+        return;
+    }
+    res.writeHead(404);
+    res.end('Not found');
+});
+
+// Attach the WebSocket server to the SAME port/server object
+const wss = new WebSocket.Server({ server });
+
+server.listen(PORT, () => {
     console.log(`Cloud Signaling Server is running on wss://0.0.0.0:${PORT}`);
+    console.log(`Cron-job ping listener is active on http://0.0.0.0:${PORT}/ping`);
 });
 
 wss.on('connection', ws => {
